@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quiz Interativo Moderno - Citoplasma e Citoesqueleto</title>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+
+    <style>
+        /* ========================
+           🎨 DESIGN & TIPOGRAFIA
+           ======================== */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Inter', sans-serif;
+        }
+
+        body {
+            background-color: #0B0B0B;
+            color: #F5F5F5;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        #app-container {
+            width: 100%;
+            max-width: 600px;
+            padding: 20px;
+        }
+
+        .card {
+            background-color: #161616;
+            border-radius: 16px;
+            padding: 32px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+            transition: opacity 0.3s ease;
+        }
+
+        h1, h2 {
+            margin-bottom: 24px;
+            text-align: center;
+            font-weight: 800;
+        }
+
+        .question-counter {
+            font-size: 0.9rem;
+            color: #888;
+            text-align: center;
+            margin-bottom: 16px;
+        }
+
+        .options-grid {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .option-btn {
+            background-color: #222;
+            color: #F5F5F5;
+            border: 2px solid #333;
+            border-radius: 8px;
+            padding: 16px;
+            font-size: 1rem;
+            text-align: left;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .option-btn:hover:not(:disabled) {
+            background-color: #2A2A2A;
+            border-color: #555;
+            transform: translateY(-2px);
+        }
+
+        .option-btn.correct {
+            background-color: #1b5e20 !important;
+            border-color: #4caf50 !important;
+            box-shadow: 0 0 15px rgba(76, 175, 80, 0.4);
+            color: #fff;
+        }
+
+        .option-btn.wrong {
+            background-color: #b71c1c !important;
+            border-color: #f44336 !important;
+            box-shadow: 0 0 15px rgba(244, 67, 54, 0.4);
+            color: #fff;
+        }
+
+        .option-btn:disabled {
+            cursor: not-allowed;
+            opacity: 0.7;
+        }
+
+        /* ========================
+           🧩 MODAL / POPUP
+           ======================== */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background-color: rgba(0, 0, 0, 0.85);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+            z-index: 1000;
+            backdrop-filter: blur(4px);
+        }
+
+        .modal-overlay.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .modal-content {
+            background-color: #161616;
+            padding: 32px;
+            border-radius: 16px;
+            text-align: center;
+            max-width: 400px;
+            width: 90%;
+            transform: translateY(20px);
+            transition: transform 0.3s ease;
+        }
+
+        .modal-overlay.active .modal-content {
+            transform: translateY(0);
+        }
+
+        .modal-title {
+            font-size: 1.5rem;
+            margin-bottom: 16px;
+            font-weight: 800;
+        }
+
+        .text-success { color: #4caf50; }
+        .text-danger { color: #f44336; }
+
+        .modal-feedback {
+            margin-bottom: 24px;
+            line-height: 1.5;
+            color: #CCC;
+        }
+
+        .modal-explanation {
+            margin-top: 16px;
+            padding-top: 16px;
+            border-top: 1px solid #333;
+            font-size: 0.9rem;
+            color: #AAA;
+            text-align: left;
+        }
+
+        .btn-primary {
+            background-color: #F5F5F5;
+            color: #0B0B0B;
+            border: none;
+            padding: 14px 24px;
+            font-size: 1rem;
+            font-weight: 600;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            width: 100%;
+            margin-top: 20px;
+        }
+
+        .btn-primary:hover {
+            background-color: #DDD;
+            transform: translateY(-2px);
+        }
+
+        .screen { display: none; }
+        .screen.active { display: block; animation: fadeIn 0.4s ease; }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.98); }
+            to { opacity: 1; transform: scale(1); }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="app-container">
+        <div id="quiz-screen" class="card screen active">
+            <div class="question-counter" id="question-counter">Questão 1</div>
+            <h2 id="question-text">Carregando pergunta...</h2>
+            <div class="options-grid" id="options-container"></div>
+        </div>
+
+        <div id="result-screen" class="card screen">
+            <h2>🎉 Quiz Finalizado!</h2>
+            <p style="text-align: center; font-size: 1.2rem; margin-bottom: 10px;">Sua pontuação:</p>
+            <h1 id="score-text" style="font-size: 3rem; color: #4caf50;">0/0</h1>
+            <p id="score-feedback" style="text-align: center; color: #888; margin-bottom: 32px;">Excelente trabalho!</p>
+            <button class="btn-primary" onclick="restartQuiz()">Jogar Novamente</button>
+        </div>
+    </div>
+
+    <div id="feedback-modal" class="modal-overlay">
+        <div class="modal-content">
+            <h3 id="modal-title" class="modal-title">Resultado</h3>
+            <p id="modal-feedback" class="modal-feedback">A resposta correta era...</p>
+            <div id="modal-explanation" class="modal-explanation">Explicação aqui...</div>
+            <button class="btn-primary" id="next-btn" onclick="nextQuestion()">Próxima Questão</button>
+        </div>
+    </div>
+
+    <script>
+        /* ========================
+           🧠 BANCO DE QUESTÕES
+           ======================== */
+        const perguntas = [
+            // QUESTÕES 1 a 15
+            {
+                pergunta: "Qual é a constituição principal do espaço citoplasmático, de acordo com o material?",
+                opcoes: [
+                    "Exclusivamente proteínas e RNA que preenchem toda a célula.",
+                    "Cerca de 80% de água, além de enzimas, carboidratos, sais, proteínas e RNA dissolvidos.",
+                    "Uma matriz sólida formada por lipídios e minerais.",
+                    "Apenas o citosol sem nenhuma molécula dissolvida para não atrapalhar o transporte.",
+                    "Exclusivamente carboidratos estruturais e oxigênio."
+                ],
+                correta: 1,
+                explicacao: "O citoplasma é um meio aquoso (formado por cerca de 80% de água) onde ficam dissolvidas várias substâncias, como enzimas, sais e proteínas, fundamentais para que ocorram as reações metabólicas da célula."
+            },
+            {
+                pergunta: "O citoplasma pode apresentar diferenças de densidade em diferentes regiões da célula. Como são denominadas essas regiões?",
+                opcoes: [
+                    "Endoplasma (espécie de gel mais espesso na parte interna) e ectoplasma (menos denso nas periferias).",
+                    "Matriz mitocondrial e estroma citoplasmático.",
+                    "Citosol periférico (mais denso) e lúmen central (líquido).",
+                    "Ectoplasma (gelatinoso no centro) e endoplasma (líquido nas bordas).",
+                    "Córtex aquoso e medula sólida."
+                ],
+                correta: 0,
+                explicacao: "O citoplasma subdivide-se em endoplasma, que é uma porção gelatinosa mais espessa voltada para a parte interna, e o ectoplasma, que é a parte menos densa e mais periférica da célula."
+            },
+            {
+                pergunta: "O movimento das correntes citoplasmáticas, essencial para a distribuição de substâncias dentro da célula, é chamado de:",
+                opcoes: [
+                    "Plasmólise.",
+                    "Fagocitose.",
+                    "Ciclose.",
+                    "Clasmocitose.",
+                    "Quimiotaxia."
+                ],
+                correta: 2,
+                explicacao: "A ciclose é o termo técnico para definir o movimento contínuo das correntes citoplasmáticas que promove o transporte e distribuição de elementos na célula."
+            },
+            {
+                pergunta: "De acordo com a classificação das organelas, assinale a alternativa que contém APENAS organelas não membranosas:",
+                opcoes: [
+                    "Retículo endoplasmático, complexo de Golgi e mitocôndrias.",
+                    "Lisossomos, peroxissomos e vacúolos.",
+                    "Núcleo celular, ribossomos e retículo agranular.",
+                    "Ribossomos, centríolos e elementos do citoesqueleto.",
+                    "Mitocôndrias, cloroplastos e centríolos."
+                ],
+                correta: 3,
+                explicacao: "Embora muitas organelas sejam delimitadas por endomembranas (como mitocôndrias e retículos), ribossomos, centríolos e componentes do citoesqueleto são estruturas soltas no citosol, desprovidas de membranas."
+            },
+            {
+                pergunta: "O citoesqueleto é uma rede proteica vital para a célula. Qual das seguintes estruturas NÃO faz parte da sua composição primária?",
+                opcoes: [
+                    "Microtúbulos.",
+                    "Filamentos de actina.",
+                    "Filamentos intermediários.",
+                    "Fibras de cromatina.",
+                    "Dímeros de tubulina polimerizados."
+                ],
+                correta: 3,
+                explicacao: "O citoesqueleto é uma intrincada rede formada por três polímeros principais: microtúbulos, filamentos de actina e filamentos intermediários. Fibras de cromatina fazem parte do material genético dentro do núcleo."
+            },
+            {
+                pergunta: "Os microtúbulos são cilindros delgados formados por 13 protofilamentos. Qual é a proteína principal que se polimeriza para formar essas estruturas?",
+                opcoes: [
+                    "Actina G.",
+                    "Queratina.",
+                    "Miosina.",
+                    "Vimentina.",
+                    "Tubulina."
+                ],
+                correta: 4,
+                explicacao: "Os microtúbulos consistem na polimerização da proteína tubulina (dímeros de alfa e beta-tubulina), estruturando-se em padrões helicoidais formando cilindros ocos."
+            },
+            {
+                pergunta: "Em relação aos cílios e flagelos, que são estruturas de movimento celular baseadas no citoesqueleto, é correto afirmar que:",
+                opcoes: [
+                    "São compostos exclusivamente por filamentos de actina dispostos em espiral.",
+                    "São constituídos por 9 pares de microtúbulos dispostos paralelamente ao redor de um par central.",
+                    "São formados por filamentos intermediários revestidos por queratina.",
+                    "Possuem uma base de 27 microtúbulos soltos (9 trincas), idêntica aos cílios bacterianos.",
+                    "Não possuem membrana de revestimento externo."
+                ],
+                correta: 1,
+                explicacao: "Cílios e flagelos possuem uma estrutura clássica interna de 9 pares de microtúbulos periféricos e 1 par central dispostos paralelamente e envoltos por membranas plasmáticas."
+            },
+            {
+                pergunta: "Quais fármacos são mencionados no material como capazes de interferir diretamente na dinâmica dos microtúbulos, alterando a rede estrutural celular?",
+                opcoes: [
+                    "Penicilina e Tetraciclina.",
+                    "Colchicina e Taxol.",
+                    "Aspirina e Ibuprofeno.",
+                    "Insulina e Glucagon.",
+                    "Atropina e Adrenalina."
+                ],
+                correta: 1,
+                explicacao: "Conforme o documento de aula, a colchicina e o taxol são fármacos que interagem diretamente com a dinâmica dos microtúbulos (travando a sua polimerização/despolimerização)."
+            },
+            {
+                pergunta: "Os centríolos, estruturas essenciais para a formação de cílios, flagelos e do fuso mitótico, possuem uma organização estrutural baseada em microtúbulos composta por:",
+                opcoes: [
+                    "9 feixes contendo 3 microtúbulos paralelos cada (total de 27 microtúbulos).",
+                    "2 cadeias em espiral de proteína actina G.",
+                    "9 pares de filamentos intermediários soltos no citoplasma.",
+                    "1 único túbulo gigante de tubulina por célula.",
+                    "Diversas subunidades de lamina distribuídas ao redor do núcleo."
+                ],
+                correta: 0,
+                explicacao: "Os centríolos são cilindros minúsculos compostos por material amorfo associado a um arranjo de 27 microtúbulos dispostos na forma de 9 feixes ou trincas paralelas."
+            },
+            {
+                pergunta: "Os filamentos de actina, também chamados de microfilamentos, são formados pela união de monômeros globosos de uma proteína específica em duas cadeias em espiral. Como ela é chamada?",
+                opcoes: [
+                    "Tubulina alfa.",
+                    "Actina G.",
+                    "Actina F (fibrosa) inativa.",
+                    "Miosina de cadeia leve.",
+                    "Vimentina actínica."
+                ],
+                correta: 1,
+                explicacao: "Os microfilamentos consistem em duas cadeias espirais geradas a partir da união de vários monômeros livres de uma proteína de formato globular, a actina G."
+            },
+            {
+                pergunta: "O movimento de células inteiras em direção a um sinal químico favorável do ambiente (como neutrófilos indo em direção a uma infecção) exige rearranjos de filamentos de actina. Como se chama esse fenômeno?",
+                opcoes: [
+                    "Plasmólise.",
+                    "Ciclose.",
+                    "Quimiotaxia.",
+                    "Citocinese.",
+                    "Osmose reversa."
+                ],
+                correta: 2,
+                explicacao: "Quimiotaxia é o deslocamento orientado e polarizado de uma célula indo em direção a um gradiente químico favorável do ambiente."
+            },
+            {
+                pergunta: "Os filamentos de actina podem formar uma rede logo abaixo da membrana plasmática, ajudando a manter a forma da célula e participando da movimentação das bordas. Esta rede específica é chamada de:",
+                opcoes: [
+                    "Actina transcelular.",
+                    "Filamentos do córtex ou rede cortical.",
+                    "Fuso mitótico.",
+                    "Desmossomos actínicos.",
+                    "Matriz extracelular."
+                ],
+                correta: 1,
+                explicacao: "Os filamentos de actina corticais são aqueles localizados e organizados na periferia, formando uma rede interligada bem abaixo da membrana plasmática (córtex)."
+            },
+            {
+                pergunta: "Qual é a principal justificativa estrutural para o nome dos 'Filamentos Intermediários'?",
+                opcoes: [
+                    "São os mais espessos de todos, superando 25 nm.",
+                    "Possuem cerca de 5 a 7 nm, sendo os mais finos do citoesqueleto.",
+                    "Seu diâmetro (de 8 a 10 nm) é intermediário entre o tamanho dos filamentos de actina (mais delgados) e o dos microtúbulos (mais espessos).",
+                    "Variam intensamente, podendo ter de 2 a 50 nm dependendo da célula.",
+                    "Porque agem na fase intermediária da divisão mitótica."
+                ],
+                correta: 2,
+                explicacao: "O nome reflete suas dimensões. O diâmetro dos filamentos intermediários (8-10 nm) os coloca em uma posição intermediária entre os mais delgados microfilamentos de actina (5-7 nm) e os espessos microtúbulos (~25 nm)."
+            },
+            {
+                pergunta: "Dentre as opções abaixo, qual grupo de proteínas listadas forma EXCLUSIVAMENTE filamentos intermediários?",
+                opcoes: [
+                    "Tubulina e actina G.",
+                    "Queratina, vimentina, desmina e proteína ácida da glia.",
+                    "Miosina, colágeno e elastina.",
+                    "Insulina, hemoglobina e actina.",
+                    "Fimbrina e alfa-actinina."
+                ],
+                correta: 1,
+                explicacao: "A tabela sobre o citoesqueleto lista queratina, vimentina, desmina, proteína ácida da glia, neurofilamentos e proteína lamina como as proteínas específicas que formam as estruturas dos filamentos intermediários."
+            },
+            {
+                pergunta: "Qual é a função primária atribuída aos filamentos intermediários nas células eucariontes?",
+                opcoes: [
+                    "Realizar a contração muscular rápida por meio do deslizamento com a actina.",
+                    "Proporcionar estabilidade mecânica, distendendo-se pela célula para distribuir forças e tornando-a resistente ao estresse mecânico.",
+                    "Formar o fuso acromático que separa os cromossomos na mitose.",
+                    "Funcionar como 'trilhos' para o deslocamento das vesículas originadas do Complexo de Golgi.",
+                    "Promover o batimento sincronizado de cílios e flagelos no ambiente extracelular."
+                ],
+                correta: 1,
+                explicacao: "Sendo muito estáveis, a principal função dos filamentos intermediários é oferecer ancoragem e estabilidade mecânica, permitindo que as células suportem tensão e resistam a danos físicos durante os estresses mecânicos."
+            },
+
+            // QUESTÕES 16 a 30
+            {
+                pergunta: "Qual é a estrutura responsável por delimitar o núcleo nas células eucarióticas, separando o material genético do citoplasma?",
+                opcoes: [
+                    "Nucléolo.",
+                    "Carioteca (ou invólucro nuclear).",
+                    "Membrana plasmática.",
+                    "Cromatina.",
+                    "Parede celular."
+                ],
+                correta: 1,
+                explicacao: "A carioteca, também chamada de envoltório nuclear, é formada por duas membranas concêntricas que delimitam e protegem o espaço do núcleo nas células eucarióticas."
+            },
+            {
+                pergunta: "O núcleo de uma célula no período de interfase possui componentes bem definidos. Quais são os principais constituintes do núcleo interfásico?",
+                opcoes: [
+                    "Apenas DNA e ribossomos livres.",
+                    "Complexo de Golgi, nucleoplasma e carioteca.",
+                    "Carioteca, nucleoplasma (ou cariolinfa), nucléolo e cromatina.",
+                    "Cromossomas supercompactados e centrossomas.",
+                    "Parede celular, vacúolos e cloroplastos."
+                ],
+                correta: 2,
+                explicacao: "Durante a interfase (quando a célula não está a dividir-se), o núcleo é perfeitamente individualizado e composto pela carioteca, pelo nucleoplasma (líquido interno), pela cromatina (DNA + proteínas) e pelo nucléolo."
+            },
+            {
+                pergunta: "Qual é a principal função atribuída ao nucléolo dentro do núcleo celular?",
+                opcoes: [
+                    "É o local exclusivo de armazenamento de lípidos da célula.",
+                    "Produzir a energia (ATP) necessária para o núcleo.",
+                    "Controlar as correntes citoplasmáticas.",
+                    "É a região densa onde são produzidos os ribossomos (por meio da síntese de RNA ribossómico).",
+                    "Realizar a digestão de resíduos nucleares."
+                ],
+                correta: 3,
+                explicacao: "O nucléolo é um corpúsculo esférico e não membranoso denso, rico em RNA ribossómico (RNAr), sendo o local de montagem das subunidades dos ribossomos."
+            },
+            {
+                pergunta: "Embora a regra para as células eucarióticas seja possuir um único núcleo, existem exceções no corpo humano. De acordo com o material, qual das células abaixo é anucleada (não possui núcleo)?",
+                opcoes: [
+                    "Hepatócitos.",
+                    "Osteoclastos.",
+                    "Hemácias.",
+                    "Células musculares esqueléticas.",
+                    "Neurónios."
+                ],
+                correta: 2,
+                explicacao: "Os glóbulos vermelhos maduros (hemácias) expulsam os seus núcleos durante o processo de maturação para terem mais espaço para acomodar a hemoglobina, que transporta oxigénio."
+            },
+            {
+                pergunta: "As células do tecido muscular esquelético e os osteoclastos partilham uma característica peculiar em relação aos seus núcleos. Qual é essa característica?",
+                opcoes: [
+                    "Ambas perdem o núcleo ao atingirem a maturidade.",
+                    "São células multinucleadas (possuem vários núcleos na mesma célula).",
+                    "Possuem núcleos localizados fora do citoplasma.",
+                    "Os seus núcleos não contêm cromatina.",
+                    "Possuem um macronúcleo e um micronúcleo estrutural."
+                ],
+                correta: 1,
+                explicacao: "O material escolar menciona os osteoclastos e as células do músculo esquelético como exemplos clássicos de células multinucleadas, contendo múltiplos núcleos devido ao seu longo tamanho e complexidade morfológica."
+            },
+            {
+                pergunta: "Nas células eucarióticas, como é denominada a estrutura formada pela associação do material genético (DNA) a proteínas histónicas e não-histónicas?",
+                opcoes: [
+                    "Cromatina.",
+                    "Cariolinfa.",
+                    "Centríolo.",
+                    "Ribossomo.",
+                    "Plasmídeo."
+                ],
+                correta: 0,
+                explicacao: "O complexo formado por moléculas de DNA altamente associadas a proteínas estruturais (histónicas e não-histónicas) no interior do núcleo recebe o nome de cromatina."
+            },
+            {
+                pergunta: "Qual é o principal papel das proteínas conhecidas como 'histonas' dentro do núcleo?",
+                opcoes: [
+                    "Destruir fragmentos de RNA inúteis.",
+                    "Atuar na compactação e organização da molécula de DNA.",
+                    "Sintetizar as membranas da carioteca.",
+                    "Transportar nutrientes do citoplasma para o nucleoplasma.",
+                    "Fornecer energia metabólica diretamente aos genes."
+                ],
+                correta: 1,
+                explicacao: "As histonas funcionam como 'carretéis' ao redor dos quais a extensa fita de DNA se enrola, permitindo compactá-lo para que caiba no minúsculo espaço do núcleo celular."
+            },
+            {
+                pergunta: "A cromatina apresenta variações de compactação. Qual é a característica morfológica e funcional da porção denominada EUCROMATINA?",
+                opcoes: [
+                    "É a parte altamente compactada e inativa na síntese de RNA.",
+                    "É formada exclusivamente por proteínas, não possuindo DNA.",
+                    "É o estado que a cromatina adota apenas durante a divisão mitótica.",
+                    "É a parte menos compactada (descondensada) da cromatina, cujo DNA se encontra ativo transcricionalmente.",
+                    "É uma região composta apenas por RNA ribossómico maduro."
+                ],
+                correta: 3,
+                explicacao: "A eucromatina aparece descondensada ou mais frouxa. Este estado estrutural é fundamental para permitir que as enzimas acedam aos genes e transcrevam a informação em RNA."
+            },
+            {
+                pergunta: "Em contrapartida, como se encontra a HETEROCROMATINA no núcleo durante a interfase?",
+                opcoes: [
+                    "Totalmente dispersa e a produzir RNA intensamente.",
+                    "Altamente compactada (em grumos) e inativa do ponto de vista da transcrição.",
+                    "Expulsa do núcleo para ser degradada pelos lisossomos.",
+                    "Fixada diretamente à membrana plasmática da célula.",
+                    "Livre no citoplasma à espera de se transformar em cromossomas."
+                ],
+                correta: 1,
+                explicacao: "A heterocromatina é a porção do DNA que está fortemente enrolada e compactada em grumos, tornando-se inacessível às enzimas transcricionais e, portanto, inativa durante aquele período."
+            },
+            {
+                pergunta: "Do ponto de vista biológico, qual é a correta relação entre a cromatina e os cromossomas?",
+                opcoes: [
+                    "São a mesma estrutura de DNA e proteínas, mas os cromossomas representam o grau máximo de compactação atingido durante a divisão celular.",
+                    "Os cromossomas são constituídos apenas por RNA, enquanto a cromatina é feita apenas de DNA.",
+                    "A cromatina existe apenas em organismos procariontes e os cromossomas em eucariontes.",
+                    "Os cromossomas destroem a cromatina durante a interfase para se formarem a partir de novas moléculas.",
+                    "Não possuem qualquer relação química, sendo compostos por substâncias diferentes."
+                ],
+                correta: 0,
+                explicacao: "Cromatina e cromossomas são, na verdade, fases de compactação do mesmo material genético. Dizemos cromatina durante a interfase (mais frouxa) e cromossomas quando atinge a super-condensação extrema para a divisão celular."
+            },
+            {
+                pergunta: "Como podemos definir o que é um GENE, de acordo com o contexto celular?",
+                opcoes: [
+                    "Uma proteína destrutiva que digere o envoltório nuclear na mitose.",
+                    "A totalidade de hidratos de carbono armazenados no nucléolo.",
+                    "Uma sequência de nucleótidos do DNA que contém a informação (é expressa) para gerar um produto funcional (RNA ou proteína).",
+                    "Qualquer organelo que possua uma membrana dupla no seu exterior.",
+                    "Um tipo específico de lípido que compõe os cromossomas."
+                ],
+                correta: 2,
+                explicacao: "O gene é a unidade fundamental de hereditariedade. Constitui um trecho do DNA cuja sequência de nucleótidos codifica um produto com função ativa na célula, como uma proteína ou uma molécula de RNA estrutural."
+            },
+            {
+                pergunta: "Para garantir a estabilidade da espécie humana, o número de cromossomas é exato. Quantos cromossomas estão presentes nas nossas células somáticas (corporais) normais?",
+                opcoes: [
+                    "23 cromossomas.",
+                    "46 cromossomas.",
+                    "92 cromossomas.",
+                    "14 cromossomas.",
+                    "48 cromossomas."
+                ],
+                correta: 1,
+                explicacao: "O ser humano é diploide em relação às suas células somáticas (as que formam o corpo e tecidos), possuindo um total de 46 moléculas de DNA independentes (46 cromossomas)."
+            },
+            {
+                pergunta: "E nas células gaméticas humanas (espermatozoides e ovócitos), qual é a quantidade normal de cromossomas?",
+                opcoes: [
+                    "46 cromossomas.",
+                    "23 cromossomas.",
+                    "22 cromossomas.",
+                    "48 cromossomas.",
+                    "92 cromossomas."
+                ],
+                correta: 1,
+                explicacao: "Os gâmetas (células sexuais) sofrem divisão reducional (meiose), passando a ser haploides, contendo apenas 23 cromossomas para que, na fecundação, o número 46 seja restabelecido."
+            },
+            {
+                pergunta: "O que ocorre como resultado final da divisão celular do tipo MITOSE, que acontece nas células somáticas?",
+                opcoes: [
+                    "Formam-se duas células-filhas, cada uma com 46 cromossomas e com genes idênticos aos da célula-mãe.",
+                    "Formam-se quatro células-filhas, cada uma com 23 cromossomas diferentes entre si.",
+                    "Ocorre a fusão de duas células de 23 cromossomas para formar um zigoto de 46.",
+                    "A célula-mãe fragmenta-se para formar diversas plaquetas sem DNA.",
+                    "Formam-se duas células-filhas, ambas anucleadas e sem material genético."
+                ],
+                correta: 0,
+                explicacao: "A mitose é uma divisão conservativa. Uma célula com 46 cromossomas duplica o seu material e divide-se para gerar duas células-filhas geneticamente iguais, também com 46 cromossomas, focada em regeneração e crescimento."
+            },
+            {
+                pergunta: "A divisão celular do tipo MEIOSE não ocorre em todas as partes do corpo. Onde e com que finalidade ocorre esse processo celular?",
+                opcoes: [
+                    "Nas células epiteliais, para garantir a cicatrização de tecidos lesionados.",
+                    "Nos neurónios, permitindo a aprendizagem através da replicação rápida.",
+                    "Exclusivamente nas células germinativas (testículos e ovários), com o objetivo de reduzir o número de cromossomas a metade (23) para a formação dos gâmetas.",
+                    "Nas hemácias do sangue, permitindo o processo de expulsão do seu próprio núcleo.",
+                    "Nas células do tecido muscular, para aumentar o volume do músculo por hiperplasia."
+                ],
+                correta: 2,
+                explicacao: "A meiose é estritamente ligada à reprodução sexuada. Ocorre apenas nas células germinativas especializadas (ovogónias e espermatogónias) para produzir gâmetas com metade da carga genética, evitando que o número de cromossomas duplique a cada geração."
+            },
+
+            // QUESTÕES 31 a 45
+            {
+                pergunta: "De acordo com o histórico da genética, quem empregou o termo 'Genética' pela primeira vez e em que ano?",
+                opcoes: [
+                    "O monge Gregor Mendel em 1866.",
+                    "O investigador Ernst Haeckel em 1868.",
+                    "O naturalista Charles Darwin em 1860.",
+                    "O biólogo inglês William Bateson em 1906.",
+                    "O botânico Hugo de Vries em 1900."
+                ],
+                correta: 3,
+                explicacao: "Embora os estudos de Mendel tenham vindo antes, o termo 'Genética' (derivado do grego 'vir a ser') só foi cunhado no início do século XX, em 1906, pelo biólogo inglês William Bateson."
+            },
+            {
+                pergunta: "No ano de 1868, qual cientista postulou que o espermatozoide é composto por material nuclear e que esse núcleo é o responsável pela hereditariedade?",
+                opcoes: [
+                    "Charles Darwin.",
+                    "Hugo de Vries.",
+                    "Ernst Haeckel.",
+                    "James Watson.",
+                    "Francis Crick."
+                ],
+                correta: 2,
+                explicacao: "Em 1868, Ernst Haeckel ajudou a direcionar os estudos para o núcleo da célula ao postular que o espermatozoide possui material nuclear e que esse núcleo é a chave da hereditariedade."
+            },
+            {
+                pergunta: "Gregor Mendel é frequentemente chamado de 'pai da Genética'. Em 1866, ele publicou as suas experiências de hibridação utilizando qual espécie de planta?",
+                opcoes: [
+                    "Milho (Zea mays).",
+                    "Ervilhas-de-cheiro (Pisum sativum).",
+                    "Mosca-da-fruta (Drosophila melanogaster).",
+                    "Feijão comum (Phaseolus vulgaris).",
+                    "Trigo (Triticum aestivum)."
+                ],
+                correta: 1,
+                explicacao: "Gregor Mendel baseou as suas famosas leis da hereditariedade no cruzamento e análise de ervilhas-de-cheiro (Pisum sativum), devido à facilidade de cultivo e características bem distintas."
+            },
+            {
+                pergunta: "O ano de 1900 é considerado o ano do 'nascimento da Genética' devido à redescoberta independente dos trabalhos de Mendel. Quais botânicos foram os responsáveis por esse marco?",
+                opcoes: [
+                    "Watson e Crick.",
+                    "Darwin e Wallace.",
+                    "Bateson e Haeckel.",
+                    "de Vries, Correns e von Tschermak-Seysenegg.",
+                    "Franklin e Wilkins."
+                ],
+                correta: 3,
+                explicacao: "O trabalho de Mendel ficou esquecido por mais de 30 anos, até ser redescoberto em 1900 por três botânicos europeus trabalhando de forma independente: Hugo de Vries, Carl Correns e Erich von Tschermak-Seysenegg."
+            },
+            {
+                pergunta: "De acordo com os conceitos fundamentais apresentados, como se define um 'Gene' (também chamado de Cístron)?",
+                opcoes: [
+                    "Todo o conjunto de cromossomas presente no núcleo de uma espécie.",
+                    "Qualquer sequência de DNA estrutural que não possui função na célula.",
+                    "A soma das características morfológicas e fisiológicas de um indivíduo.",
+                    "Uma sequência de nucleótidos do DNA que é expressa num produto funcional, como RNA ou proteína.",
+                    "O local físico onde o cromossoma se liga ao fuso acromático."
+                ],
+                correta: 3,
+                explicacao: "Um gene (ou cístron) é um segmento específico de DNA que contém as instruções genéticas capazes de serem transcritas e traduzidas num produto com função na célula (como uma proteína)."
+            },
+            {
+                pergunta: "Como são chamados os genes que ocupam a exata mesma posição (loco genético) num par de cromossomas homólogos e estão relacionados com a mesma característica?",
+                opcoes: [
+                    "Genes ligados (linkage).",
+                    "Genes recessivos.",
+                    "Genomas complementares.",
+                    "Genes independentes.",
+                    "Genes alelos."
+                ],
+                correta: 4,
+                explicacao: "Genes alelos são as diferentes versões de um gene que se localizam na mesma posição (locus) nos cromossomas homólogos (um herdado da mãe e outro do pai)."
+            },
+            {
+                pergunta: "O fenótipo é definido como o conjunto das características morfológicas, fisiológicas e etológicas de um indivíduo. Qual equação concetual resume como o fenótipo é formado?",
+                opcoes: [
+                    "Fenótipo = Genótipo + Interação Ambiental.",
+                    "Fenótipo = Cromatina + Carioteca.",
+                    "Fenótipo = Genes Dominantes + Genes Recessivos.",
+                    "Fenótipo = RNA Mensageiro + Ribossomas.",
+                    "Fenótipo = Autossomas + Alossomas."
+                ],
+                correta: 0,
+                explicacao: "O fenótipo (aquilo que o organismo de facto apresenta) não é apenas ditado pelos seus genes (genótipo), mas sim pelo resultado da interação desse genótipo com os fatores do ambiente externo."
+            },
+            {
+                pergunta: "Quando um indivíduo apresenta dois genes alelos distintos (diferentes entre si) para uma mesma característica, ele recebe a classificação de:",
+                opcoes: [
+                    "Homozigoto.",
+                    "Heterozigoto (ou Híbrido).",
+                    "Autossómico.",
+                    "Telocêntrico puro.",
+                    "Dominante completo."
+                ],
+                correta: 1,
+                explicacao: "Quando os dois alelos de um par são diferentes (por exemplo, 'Aa'), o organismo é classificado como heterozigoto ou híbrido para aquela característica."
+            },
+            {
+                pergunta: "Na espécie humana possuímos 23 pares de cromossomas. Os pares do 1º ao 22º, que codificam as características gerais corporais não relacionadas à determinação direta do sexo, são denominados:",
+                opcoes: [
+                    "Alossomas.",
+                    "Heterocromossomas.",
+                    "Autossomas.",
+                    "Genomas complementares.",
+                    "Cromossomas homozigóticos."
+                ],
+                correta: 2,
+                explicacao: "Os autossomas são os cromossomas responsáveis pela codificação das características somáticas (corporais) gerais e são idênticos em machos e fêmeas da mesma espécie."
+            },
+            {
+                pergunta: "Por sua vez, como são denominados tecnicamente os cromossomas sexuais, representados pelo 23º par (XX ou XY) na espécie humana?",
+                opcoes: [
+                    "Cromossomas Metacêntricos Idênticos.",
+                    "Alossomas ou Heterocromossomas.",
+                    "Homozigotos Corporais.",
+                    "Autossomas primários.",
+                    "Cromatídeos irmãos."
+                ],
+                correta: 1,
+                explicacao: "O par número 23, que determina o sexo biológico (XX para mulheres e XY para homens), recebe a denominação de alossomas ou heterocromossomas, por serem estrutural e funcionalmente distintos."
+            },
+            {
+                pergunta: "Uma característica genética que necessita da presença de dois alelos idênticos (condição de homozigose) no genótipo para se manifestar de forma visível é chamada de:",
+                opcoes: [
+                    "Característica Dominante.",
+                    "Característica Recessiva.",
+                    "Característica Híbrida.",
+                    "Mutação Epigenética.",
+                    "Codominância."
+                ],
+                correta: 1,
+                explicacao: "Os genes recessivos (geralmente representados por letras minúsculas) só conseguem expressar a sua característica se estiverem em dose dupla (ex: 'aa'), pois a presença de um gene dominante mascararia o seu efeito."
+            },
+            {
+                pergunta: "Os cromossomas são categorizados fisicamente através da posição do seu centrómero. De acordo com o documento, qual destas categorias estruturais de cromossomas NÃO existe na espécie humana?",
+                opcoes: [
+                    "Metacêntrico.",
+                    "Submetacêntrico.",
+                    "Acrocêntrico.",
+                    "Telocêntrico.",
+                    "Nenhuma das anteriores, os humanos possuem todos os tipos."
+                ],
+                correta: 3,
+                explicacao: "Os cromossomas telocêntricos (onde o centrómero fica localizado na extremidade absoluta do cromossoma, formando apenas um braço visível) não são encontrados no cariótipo normal da espécie humana."
+            },
+            {
+                pergunta: "No estudo da organização celular e genética, o que corresponde ao termo 'Idiograma'?",
+                opcoes: [
+                    "É o processo contínuo de divisão celular nos ovários.",
+                    "É a representação padrão do genótipo mendeliano através de letras.",
+                    "É o padrão organizado dos cromossomas de um indivíduo ou espécie, ordenados visualmente por pares (o 'mapa' do cariótipo).",
+                    "É a molécula de RNA antes do processo de splicing maduro.",
+                    "É o gráfico que mostra a probabilidade de herança de uma doença."
+                ],
+                correta: 2,
+                explicacao: "Um idiograma é a representação gráfica, fotográfica ou esquemática do cariótipo, mostrando os cromossomas da célula alinhados e organizados aos pares, por ordem decrescente de tamanho."
+            },
+            {
+                pergunta: "Para ilustrar alterações no padrão de organização cromossómica, o documento apresenta a imagem de um 'idiograma mutante'. A qual indivíduo ele pertence de acordo com as síndromes exemplificadas?",
+                opcoes: [
+                    "Um indivíduo do sexo masculino portador de Síndrome de Klinefelter (XXY).",
+                    "Um indivíduo do sexo feminino portador da Síndrome de Down (Trissomia 21).",
+                    "Um indivíduo do sexo feminino portador da Síndrome de Turner (X0).",
+                    "Um indivíduo do sexo masculino portador de Síndrome de Patau (Trissomia 13).",
+                    "Uma bactéria com plasmídeos modificados."
+                ],
+                correta: 1,
+                explicacao: "O material escolar foca nas aneuploidias mais comuns. O idiograma 'mutante' retratado como exemplo principal no slide possui três cromossomas no par 21 e um par XX no final, correspondendo a uma mulher com Síndrome de Down."
+            },
+            {
+                pergunta: "Por muito tempo procurou-se entender onde a informação genética ficava armazenada molecularmente. Na década de 1950, quais cientistas demonstraram de forma detalhada a estrutura da dupla hélice da molécula de DNA?",
+                opcoes: [
+                    "Ernst Haeckel e Charles Darwin.",
+                    "Hugo de Vries e Carl Correns.",
+                    "Gregor Mendel e William Bateson.",
+                    "Thomas Morgan e Alfred Sturtevant.",
+                    "James Watson e Francis Crick."
+                ],
+                correta: 4,
+                explicacao: "James Watson e Francis Crick entraram para a história (e ganharam o Prémio Nobel) ao proporem, na década de 1950, o modelo estrutural de dupla hélice para a molécula de DNA."
+            }
+        ];
+
+        /* ========================
+           💻 LÓGICA E ESTADO
+           ======================== */
+        let currentQuestionIndex = 0;
+        let score = 0;
+
+        const quizScreen = document.getElementById('quiz-screen');
+        const resultScreen = document.getElementById('result-screen');
+        const questionText = document.getElementById('question-text');
+        const optionsContainer = document.getElementById('options-container');
+        const questionCounter = document.getElementById('question-counter');
+        
+        const feedbackModal = document.getElementById('feedback-modal');
+        const modalTitle = document.getElementById('modal-title');
+        const modalFeedback = document.getElementById('modal-feedback');
+        const modalExplanation = document.getElementById('modal-explanation');
+
+        const letras = ["A)", "B)", "C)", "D)", "E)"];
+
+        function initQuiz() {
+            currentQuestionIndex = 0;
+            score = 0;
+            quizScreen.classList.add('active');
+            resultScreen.classList.remove('active');
+            loadQuestion();
+        }
+
+        function loadQuestion() {
+            const currentQuestion = perguntas[currentQuestionIndex];
+            
+            questionText.textContent = currentQuestion.pergunta;
+            questionCounter.textContent = `Questão ${currentQuestionIndex + 1} de ${perguntas.length}`;
+            optionsContainer.innerHTML = '';
+
+            currentQuestion.opcoes.forEach((optionText, index) => {
+                const button = document.createElement('button');
+                button.className = 'option-btn';
+                button.textContent = `${letras[index]} ${optionText}`;
+                button.onclick = () => handleAnswer(button, index);
+                optionsContainer.appendChild(button);
+            });
+        }
+
+        function handleAnswer(selectedButton, selectedIndex) {
+            const currentQuestion = perguntas[currentQuestionIndex];
+            const correctIndex = currentQuestion.correta;
+            const allButtons = optionsContainer.querySelectorAll('.option-btn');
+
+            allButtons.forEach(btn => btn.disabled = true);
+
+            const isCorrect = (selectedIndex === correctIndex);
+
+            if (isCorrect) {
+                selectedButton.classList.add('correct');
+                score++;
+            } else {
+                selectedButton.classList.add('wrong');
+                allButtons[correctIndex].classList.add('correct');
+            }
+
+            setTimeout(() => {
+                const respostaCorretaFormatada = `${letras[correctIndex]} ${currentQuestion.opcoes[correctIndex]}`;
+                showModal(isCorrect, respostaCorretaFormatada, currentQuestion.explicacao);
+            }, 1000);
+        }
+
+        function showModal(isCorrect, correctAnswerText, explicacao) {
+            if (isCorrect) {
+                modalTitle.textContent = "Acertou! ✅";
+                modalTitle.className = "modal-title text-success";
+                modalFeedback.innerHTML = `Mandou bem! A resposta é mesmo:<br><strong style="color: #F5F5F5">${correctAnswerText}</strong>`;
+            } else {
+                modalTitle.textContent = "Errou ❌";
+                modalTitle.className = "modal-title text-danger";
+                modalFeedback.innerHTML = `Poxa, não foi dessa vez.<br>A resposta correta era:<br><strong style="color: #F5F5F5">${correctAnswerText}</strong>`;
+            }
+
+            modalExplanation.innerHTML = `💡 <strong>Explicação:</strong> ${explicacao}`;
+
+            const nextBtn = document.getElementById('next-btn');
+            if (currentQuestionIndex === perguntas.length - 1) {
+                nextBtn.textContent = "Ver Resultados";
+            } else {
+                nextBtn.textContent = "Próxima Questão";
+            }
+
+            feedbackModal.classList.add('active');
+        }
+
+        function nextQuestion() {
+            feedbackModal.classList.remove('active');
+            currentQuestionIndex++;
+
+            if (currentQuestionIndex < perguntas.length) {
+                setTimeout(loadQuestion, 300); 
+            } else {
+                setTimeout(showFinalResults, 300);
+            }
+        }
+
+        function showFinalResults() {
+            quizScreen.classList.remove('active');
+            resultScreen.classList.add('active');
+
+            const scoreText = document.getElementById('score-text');
+            const scoreFeedback = document.getElementById('score-feedback');
+            
+            scoreText.textContent = `${score}/${perguntas.length}`;
+
+            const percentage = score / perguntas.length;
+            if (percentage >= 0.9) {
+                scoreFeedback.textContent = "Incrível! Você dominou o assunto de verdade!";
+            } else if (percentage >= 0.6) {
+                scoreFeedback.textContent = "Muito bom! Seus conhecimentos estão bem afiados.";
+            } else {
+                scoreFeedback.textContent = "Continue praticando! Biologia celular exige dedicação constante.";
+            }
+        }
+
+        function restartQuiz() {
+            initQuiz();
+        }
+
+        initQuiz();
+    </script>
+</body>
+</html>
